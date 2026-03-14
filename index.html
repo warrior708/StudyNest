@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudyNest</title>
+
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Quicksand:wght@300;400;500;600&family=Playfair+Display:ital,wght@1,400&display=swap" rel="stylesheet">
+<!-- Lucide Icons -->
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+<style>
+/* ══════════════════════════════════════════
+   RESET & BASE
+══════════════════════════════════════════ */
+*, *::before, *::after {
+  margin: 0; padding: 0;
+  box-sizing: border-box;
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-focus-ring-color: transparent;
+}
+
+button:focus, button:focus-visible,
+input:focus, input:focus-visible,
+a:focus, a:focus-visible,
+div:focus, div:focus-visible,
+iframe:focus, iframe:focus-visible {
+  outline: none !important;
+  box-shadow: none;
+}
+
+.glass-input:focus {
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.055),
+              inset 0 1px 0 rgba(255,255,255,0.10) !important;
+}
+
+:root {
+  --ease-out:    cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --text:        rgba(255,255,255,0.93);
+  --text-dim:    rgba(255,255,255,0.45);
+
+  /* ── Liquid Glass tokens ── */
+  /* Core glass surface: very low opacity white + strong blur */
+  --lg-bg:         rgba(255,255,255,0.055);
+  --lg-bg-hover:   rgba(255,255,255,0.10);
+  --lg-blur:        blur(40px) saturate(200%) brightness(1.06);
+  --lg-blur-heavy:  blur(64px) saturate(220%) brightness(1.08);
+  /* Borders: thin rim light that curves */
+  --lg-rim:        rgba(255,255,255,0.28);
+  --lg-rim-hover:  rgba(255,255,255,0.48);
+  /* Inner highlight: angled white band at top */
+  --lg-shine-top:  rgba(255,255,255,0.18);
+  /* Depth shadow beneath */
+  --lg-shadow:     0 18px 56px rgba(0,0,0,0.38), 0 4px 16px rgba(0,0,0,0.22);
+  --lg-shadow-btn: 0 6px 24px rgba(0,0,0,0.30), 0 2px 8px rgba(0,0,0,0.18);
+}
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  font-family: 'Quicksand', sans-serif;
+  color: var(--text);
+  user-select: none;
+}
+
+/* ══════════════════════════════════════════
+   LIQUID GLASS — reusable mixin via class
+   Applied to panels, buttons, cards, dock
+══════════════════════════════════════════ */
+
+/* Base liquid glass surface */
+.lg {
+  background: var(--lg-bg);
+  backdrop-filter: var(--lg-blur);
+  -webkit-backdrop-filter: var(--lg-blur);
+  border: 1px solid var(--lg-rim);
+  box-shadow: var(--lg-shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+/* The flowing top-edge specular highlight */
+.lg::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 50%;
+  background: linear-gradient(
+    180deg,
+    var(--lg-shine-top) 0%,
+    rgba(255,255,255,0.04) 55%,
+    transparent 100%
+  );
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Organic morphing blob — makes panels feel alive */
+@keyframes lg-morph {
+  0%   { border-radius: 28px 28px 28px 28px / 28px 28px 28px 28px; }
+  25%  { border-radius: 30px 26px 30px 26px / 26px 30px 26px 30px; }
+  50%  { border-radius: 26px 30px 26px 30px / 30px 26px 30px 26px; }
+  75%  { border-radius: 29px 27px 29px 27px / 27px 29px 27px 29px; }
+  100% { border-radius: 28px 28px 28px 28px / 28px 28px 28px 28px; }
+}
+
+/* Ripple on button press */
+@keyframes lg-ripple {
+  0%   { transform: scale(0); opacity: 0.35; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
+
+/* Liquid surface shimmer sweep */
+@keyframes lg-sweep {
+  0%   { transform: translateX(-140%) skewX(-18deg); }
+  100% { transform: translateX(260%)  skewX(-18deg); }
+}
+
+/* Digit flip — smooth spring drop */
+@keyframes digit-flip-in {
+  0%   { transform: translateY(-22%) scaleY(0.75); opacity: 0; filter: blur(3px); }
+  55%  { transform: translateY(4%)   scaleY(1.04); opacity: 1; filter: blur(0); }
+  75%  { transform: translateY(-2%)  scaleY(0.98); }
+  100% { transform: translateY(0)    scaleY(1);    opacity: 1; filter: blur(0); }
+}
+@keyframes digit-flip-out {
+  from { transform: translateY(0)    scaleY(1);   opacity: 1; filter: blur(0); }
+  to   { transform: translateY(22%)  scaleY(0.75); opacity: 0; filter: blur(3px); }
+}
+
+/* ══════════════════════════════════════════
+   BACKGROUND VIDEO
+══════════════════════════════════════════ */
+#bg-video {
+  position: fixed; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+}
+
+#bg-overlay {
+  position: fixed; inset: 0;
+  z-index: 1;
+  background: linear-gradient(145deg,
+    rgba(10,5,25,0.52) 0%,
+    rgba(5,15,40,0.42) 55%,
+    rgba(25,5,20,0.50) 100%);
+  box-shadow: inset 0 0 120px rgba(0,0,0,0.45);
+  pointer-events: none;
+}
+
+/* ══════════════════════════════════════════
+   APP SHELL
+══════════════════════════════════════════ */
+#app {
+  position: relative; z-index: 2;
+  width: 100vw; height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  transition: filter 0.45s var(--ease-out), opacity 0.45s var(--ease-out);
+  will-change: filter, opacity;
+}
+
+#app.blurred {
+  filter: blur(14px) brightness(0.7);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* ══════════════════════════════════════════
+   DOCK — crystal liquid glass pill
+   Replicates the look in the reference:
+   thick frosted glass edge, deep colour
+   bleed-through from behind, crisp rim
+   highlight, zero wobble or morph.
+══════════════════════════════════════════ */
+#menu-bar {
+  position: fixed;
+  bottom: 32px; left: 50%;
+  transform: translateX(-50%);
+  display: flex; gap: 6px;
+  padding: 10px 14px;
+  border-radius: 56px;
+
+  /* The "glass slab" illusion:
+     Low white fill so content behind bleeds through.
+     The multi-stage backdrop-filter is what creates
+     the lens / crystal refraction. */
+  background: linear-gradient(
+    175deg,
+    rgba(255,255,255,0.22) 0%,
+    rgba(255,255,255,0.06) 40%,
+    rgba(255,255,255,0.10) 100%
+  );
+
+  /* Deep crystal lens — high blur + strong saturation
+     pulls the video colours up into the glass surface */
+  backdrop-filter:
+    blur(2.5px) saturate(200%) brightness(0.80) contrast(1.04);
+  -webkit-backdrop-filter:
+    blur(2.5px) saturate(200%) brightness(0.80) contrast(1.04);
+
+  /* Rim lighting: bright top edge like thick glass */
+  border: 1px solid rgba(255,255,255,0.30);
+
+  box-shadow:
+    /* Ambient depth below */
+    0 16px 56px rgba(0,0,0,0.52),
+    0 4px  18px rgba(0,0,0,0.28),
+    /* Top-edge specular — the "glass thickness" line */
+    inset 0 2px  0 rgba(255,255,255,0.70),
+    /* Bottom inner edge — glass underside shadow */
+    inset 0 -1px 0 rgba(0,0,0,0.22),
+    /* Side rim lights */
+    inset  1px 0 0 rgba(255,255,255,0.14),
+    inset -1px 0 0 rgba(255,255,255,0.14);
+
+  z-index: 100;
+  /* ONLY entrance animation — no continuous morph */
+  animation: dock-in 0.65s var(--ease-out) both;
+  isolation: isolate;
+  overflow: visible;
+  position: fixed;
+}
+
+/* Top specular highlight — the bright arc on thick glass */
+#menu-bar::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 6%; right: 6%;
+  height: 42%;
+  background: linear-gradient(
+    180deg,
+    rgba(255,255,255,0.55) 0%,
+    rgba(255,255,255,0.18) 35%,
+    rgba(255,255,255,0.04) 70%,
+    transparent 100%
+  );
+  border-radius: 56px 56px 40% 40% / 56px 56px 80% 80%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Bottom caustic reflection — light bouncing back up from surface */
+#menu-bar::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 12%; right: 12%;
+  height: 30%;
+  background: linear-gradient(
+    0deg,
+    rgba(255,255,255,0.10) 0%,
+    transparent 100%
+  );
+  border-radius: 0 0 56px 56px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+@keyframes dock-in {
+  from { opacity:0; transform: translateX(-50%) translateY(24px) scale(0.96); }
+  to   { opacity:1; transform: translateX(-50%) translateY(0)    scale(1); }
+}
+
+/* ── Menu buttons — flat inside the glass pill ── */
+.menu-btn {
+  position: relative;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 5px;
+  width: 66px; padding: 9px 4px 7px;
+  /* Buttons are nearly transparent — the pill behind is the glass */
+  background: rgba(255,255,255,0.00);
+  border: 1px solid rgba(255,255,255,0.00);
+  border-radius: 18px;
+  cursor: pointer;
+  color: rgba(255,255,255,0.70);
+  /* Simple smooth transitions — NO border-radius morph */
+  transition:
+    background   0.22s ease,
+    border-color 0.22s ease,
+    color        0.22s ease,
+    transform    0.22s var(--ease-out),
+    box-shadow   0.22s ease;
+}
+
+/* Subtle hover state — slight white tint inside the pill */
+.menu-btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 18px;
+  background: rgba(255,255,255,0);
+  transition: background 0.22s ease;
+  pointer-events: none; z-index: 0;
+}
+
+.menu-btn:hover::before {
+  background: rgba(255,255,255,0.10);
+}
+
+.menu-btn::after { display: none; } /* kill sweep */
+
+.menu-btn:hover {
+  color: #fff;
+  transform: translateY(-2px);
+}
+
+.menu-btn.active {
+  background: rgba(255,215,150,0.14);
+  border-color: rgba(255,215,150,0.32);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255,240,180,0.30),
+              0 0 18px rgba(255,190,90,0.14);
+}
+
+/* Ripple */
+.menu-btn .ripple {
+  position: absolute;
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.18);
+  transform: scale(0);
+  pointer-events: none;
+  animation: lg-ripple 0.45s var(--ease-out) forwards;
+  margin: auto; top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 1;
+}
+
+/* ── Icon inside dock button — clean, no separate glass box ── */
+.menu-btn .icon-wrap {
+  position: relative;
+  z-index: 3;
+  width: 24px; height: 24px;
+  display: flex; align-items: center; justify-content: center;
+  /* No background, no border, no separate glass bubble */
+  /* The pill itself IS the glass — icons float on it */
+  transition: transform 0.18s var(--ease-out), opacity 0.18s ease;
+}
+
+.menu-btn:hover .icon-wrap {
+  transform: translateY(-1px);
+  opacity: 1;
+}
+
+.menu-btn .label {
+  font-size: 9.5px; font-weight: 600;
+  letter-spacing: 0.6px;
+  color: inherit; text-transform: uppercase;
+  position: relative; z-index: 3;
+}
+
+/* ══════════════════════════════════════════
+   PANELS — liquid glass card
+══════════════════════════════════════════ */
+.panel {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.38s var(--ease-out);
+  will-change: opacity;
+}
+
+.panel.open { opacity: 1; pointer-events: all; }
+
+.panel-backdrop {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.26);
+  backdrop-filter: blur(10px) saturate(130%);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+}
+
+.panel-card {
+  position: relative;
+  width: min(530px, 93vw);
+  max-height: 86vh; overflow-y: auto;
+  /* Liquid glass surface */
+  background: rgba(255,255,255,0.07);
+  backdrop-filter: var(--lg-blur-heavy);
+  -webkit-backdrop-filter: var(--lg-blur-heavy);
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 28px;
+  padding: 30px 28px;
+  box-shadow: 0 28px 80px rgba(0,0,0,0.42),
+              0 8px 32px rgba(0,0,0,0.22),
+              inset 0 1px 0 rgba(255,255,255,0.28),
+              inset 0 -1px 0 rgba(0,0,0,0.10);
+  transform: translateY(20px) scale(0.972);
+  transition: transform 0.46s var(--ease-spring);
+  will-change: transform;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.18) transparent;
+  /* Organic morph while open */
+  animation: none;
+  overflow: hidden;
+}
+
+.panel.open .panel-card {
+  transform: translateY(0) scale(1);
+  animation: lg-morph 12s ease-in-out infinite;
+}
+
+/* Top rim highlight */
+.panel-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 8%; right: 8%; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.50), transparent);
+  pointer-events: none; z-index: 10;
+}
+
+/* Inner top-half shine */
+.panel-card::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 45%;
+  background: linear-gradient(180deg,
+    rgba(255,255,255,0.10) 0%,
+    rgba(255,255,255,0.02) 50%,
+    transparent 100%);
+  border-radius: 28px 28px 0 0;
+  pointer-events: none; z-index: 0;
+}
+
+.panel-card > * { position: relative; z-index: 2; }
+
+.panel-card::-webkit-scrollbar { width: 4px; }
+.panel-card::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 4px; }
+
+.panel.open .panel-card { transform: translateY(0) scale(1); }
+
+.panel-close {
+  position: absolute; top: 14px; right: 14px;
+  width: 30px; height: 30px;
+  /* Liquid glass bubble */
+  background: linear-gradient(
+    145deg,
+    rgba(255,255,255,0.18) 0%,
+    rgba(255,255,255,0.06) 100%
+  );
+  border: 1px solid rgba(255,255,255,0.26);
+  border-radius: 50%;
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; color: rgba(255,255,255,0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.40),
+    inset 0 -1px 0 rgba(0,0,0,0.10),
+    0 3px 10px rgba(0,0,0,0.20);
+  transition: background 0.26s, color 0.26s, transform 0.32s var(--ease-spring),
+              border-radius 0.32s var(--ease-out), box-shadow 0.26s;
+  z-index: 10;
+  overflow: hidden;
+}
+
+.panel-close::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 10%; right: 10%; height: 44%;
+  background: linear-gradient(180deg, rgba(255,255,255,0.35), transparent);
+  border-radius: 0 0 50% 50% / 0 0 80% 80%;
+  pointer-events: none;
+}
+
+.panel-close:hover {
+  background: linear-gradient(
+    145deg,
+    rgba(255,255,255,0.28) 0%,
+    rgba(255,255,255,0.10) 100%
+  );
+  border-color: rgba(255,255,255,0.42);
+  color: #fff;
+  transform: rotate(92deg) scale(1.12);
+  border-radius: 40% 60% 40% 60%;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.55),
+    0 6px 18px rgba(0,0,0,0.26);
+}
+
+.panel-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: 21px; color: #fff;
+  margin-bottom: 18px;
+  display: flex; align-items: center; gap: 10px;
+}
+
+/* ══════════════════════════════════════════
+   POMODORO HOME
+══════════════════════════════════════════ */
+#home-view {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 18px;
+  animation: fade-up 0.9s var(--ease-out) both;
+}
+
+@keyframes fade-up {
+  from { opacity:0; transform: translateY(24px); }
+  to   { opacity:1; transform: translateY(0); }
+}
+
+.pomo-wordmark {
+  font-family: 'Playfair Display', serif;
+  font-style: italic; font-size: 14px;
+  letter-spacing: 4px; text-transform: uppercase;
+  color: rgba(255,255,255,0.38);
+}
+
+/* ── CLOCK — split into animated digit spans ── */
+.pomo-time {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(80px, 16vw, 126px);
+  font-weight: 400;
+  color: rgba(255,255,255,0.95);
+  letter-spacing: -3px; line-height: 1;
+  text-shadow: 0 0 80px rgba(255,200,140,0.28),
+               0 4px 30px rgba(0,0,0,0.45);
+  display: flex; align-items: baseline;
+}
+
+/* Each digit is a slot that flips */
+.pomo-digit {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+  /* Smooth idle state — no reflow on every tick */
+  transform-origin: center 60%;
+}
+
+.pomo-digit.flip {
+  animation: digit-flip-in 0.32s var(--ease-spring) both;
+}
+
+.pomo-colon {
+  display: inline-block;
+  margin: 0 1px;
+  /* Smooth fade every second, not a hard blink */
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  animation: colon-pulse 1s ease-in-out infinite;
+}
+
+@keyframes colon-pulse {
+  0%, 100% { opacity: 1;    transform: scaleY(1);    }
+  45%, 55%  { opacity: 0.22; transform: scaleY(0.82); }
+}
+
+.pomo-phase {
+  font-size: 11.5px; font-weight: 600;
+  letter-spacing: 4.5px; text-transform: uppercase;
+  color: rgba(255,205,140,0.65);
+}
+
+.pomo-track {
+  width: 220px; height: 3px;
+  background: rgba(255,255,255,0.10);
+  border-radius: 99px; overflow: hidden;
+}
+
+.pomo-fill {
+  height: 100%;
+  background: linear-gradient(90deg, rgba(255,180,90,0.55), rgba(255,225,170,0.95));
+  border-radius: 99px;
+  box-shadow: 0 0 12px rgba(255,180,80,0.45);
+  /* Exactly 1s linear so the bar glides continuously between ticks */
+  transition: width 1s linear;
+  will-change: width;
+}
+
+.pomo-controls {
+  display: flex; align-items: center; gap: 10px; margin-top: 2px;
+}
+
+/* ── Pomodoro buttons — liquid glass pills ── */
+.pomo-btn {
+  position: relative;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.20);
+  border-radius: 99px;
+  padding: 11px 24px;
+  color: rgba(255,255,255,0.88);
+  font-family: 'Quicksand', sans-serif;
+  font-size: 12.5px; font-weight: 700;
+  letter-spacing: 1.2px; text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: 0 4px 18px rgba(0,0,0,0.24),
+              inset 0 1px 0 rgba(255,255,255,0.24),
+              inset 0 -1px 0 rgba(0,0,0,0.08);
+  overflow: hidden;
+  transition:
+    background   0.28s var(--ease-out),
+    border-color 0.28s var(--ease-out),
+    transform    0.28s var(--ease-spring),
+    box-shadow   0.28s var(--ease-out),
+    border-radius 0.4s ease;
+  will-change: transform;
+}
+
+/* Specular dome on pomo buttons */
+.pomo-btn::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 50%;
+  background: linear-gradient(180deg, rgba(255,255,255,0.16), transparent);
+  border-radius: inherit; pointer-events: none; z-index: 0;
+}
+
+/* Sweep shine */
+.pomo-btn::after {
+  content: '';
+  position: absolute; top: -20%; left: 0;
+  width: 35%; height: 140%;
+  background: linear-gradient(105deg, transparent 25%, rgba(255,255,255,0.20) 50%, transparent 75%);
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none; z-index: 1;
+}
+
+.pomo-btn:hover::after { animation: lg-sweep 0.5s var(--ease-out) forwards; }
+
+.pomo-btn:hover {
+  background: rgba(255,255,255,0.14);
+  border-color: rgba(255,255,255,0.34);
+  transform: translateY(-3px) scale(1.03);
+  border-radius: 99px 96px 99px 96px;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.30),
+              inset 0 1px 0 rgba(255,255,255,0.30);
+}
+
+.pomo-btn > span { position: relative; z-index: 2; }
+
+.pomo-btn.primary {
+  background: rgba(255,200,120,0.12);
+  border-color: rgba(255,200,120,0.34);
+  color: rgba(255,225,170,1);
+  padding: 13px 36px; font-size: 13px;
+  box-shadow: 0 4px 22px rgba(255,150,70,0.16),
+              inset 0 1px 0 rgba(255,255,255,0.22),
+              inset 0 -1px 0 rgba(0,0,0,0.08);
+}
+
+.pomo-btn.primary:hover {
+  background: rgba(255,200,120,0.20);
+  box-shadow: 0 12px 34px rgba(255,150,70,0.26),
+              inset 0 1px 0 rgba(255,255,255,0.30);
+}
+
+.pomo-edit-link {
+  font-size: 10.5px; font-weight: 600;
+  letter-spacing: 2px; text-transform: uppercase;
+  color: rgba(255,255,255,0.25);
+  background: none; border: none; cursor: pointer;
+  transition: color 0.22s, letter-spacing 0.22s;
+  margin-top: -4px;
+}
+.pomo-edit-link:hover { color: rgba(255,255,255,0.55); letter-spacing: 2.5px; }
+
+/* ══════════════════════════════════════════
+   GLASS INPUT
+══════════════════════════════════════════ */
+.glass-input {
+  width: 100%;
+  background: rgba(255,255,255,0.07);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 16px;
+  padding: 13px 17px;
+  color: #fff;
+  font-family: 'Quicksand', sans-serif;
+  font-size: 13.5px; font-weight: 500;
+  transition: background 0.24s, border-color 0.24s, box-shadow 0.24s, border-radius 0.24s;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+  user-select: text;
+}
+
+.glass-input::placeholder { color: rgba(255,255,255,0.30); }
+.glass-input:focus { border-radius: 18px 14px 18px 14px; }
+
+/* ══════════════════════════════════════════
+   GLASS BUTTON — liquid glass
+══════════════════════════════════════════ */
+.glass-btn {
+  position: relative;
+  /* Liquid gradient surface — brighter top, darker bottom */
+  background: linear-gradient(
+    160deg,
+    rgba(255,255,255,0.16) 0%,
+    rgba(255,255,255,0.07) 50%,
+    rgba(255,255,255,0.03) 100%
+  );
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255,255,255,0.24);
+  border-radius: 14px;
+  padding: 12px 18px;
+  color: rgba(255,255,255,0.92);
+  font-family: 'Quicksand', sans-serif;
+  font-size: 12.5px; font-weight: 700; letter-spacing: 0.6px;
+  cursor: pointer; white-space: nowrap; overflow: hidden;
+  box-shadow:
+    0 4px 18px rgba(0,0,0,0.22),
+    inset 0 1.5px 0 rgba(255,255,255,0.38),
+    inset 0 -1px 0 rgba(0,0,0,0.12),
+    inset 1px 0 0 rgba(255,255,255,0.08);
+  transition:
+    background   0.28s var(--ease-out),
+    border-color 0.28s var(--ease-out),
+    transform    0.28s var(--ease-spring),
+    box-shadow   0.28s var(--ease-out),
+    border-radius 0.40s var(--ease-spring);
+  will-change: transform;
+}
+
+/* Specular dome — stronger inner glow */
+.glass-btn::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 52%;
+  background: linear-gradient(180deg,
+    rgba(255,255,255,0.22) 0%,
+    rgba(255,255,255,0.06) 55%,
+    transparent 100%);
+  border-radius: inherit; pointer-events: none;
+}
+
+/* Sweep shimmer on hover */
+.glass-btn::after {
+  content: '';
+  position: absolute; top: -20%; left: 0;
+  width: 35%; height: 140%;
+  background: linear-gradient(105deg, transparent 25%, rgba(255,255,255,0.22) 50%, transparent 75%);
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.glass-btn:hover::after { animation: lg-sweep 0.5s var(--ease-out) forwards; }
+
+.glass-btn:hover {
+  background: linear-gradient(
+    160deg,
+    rgba(255,255,255,0.24) 0%,
+    rgba(255,255,255,0.12) 50%,
+    rgba(255,255,255,0.05) 100%
+  );
+  border-color: rgba(255,255,255,0.36);
+  transform: translateY(-2px) scale(1.01);
+  border-radius: 16px 12px 16px 12px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.26),
+              0 8px 24px rgba(0,0,0,0.28);
+}
+
+/* ══════════════════════════════════════════
+   YT RESULTS
+══════════════════════════════════════════ */
+.search-row { display: flex; gap: 9px; margin-bottom: 18px; }
+.search-row .glass-input { flex: 1; }
+
+#yt-results {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 11px; max-height: 350px; overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.18) transparent;
+}
+
+#yt-results::-webkit-scrollbar { width: 4px; }
+#yt-results::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 4px; }
+
+.yt-card {
+  display: block; text-decoration: none;
+  background: rgba(255,255,255,0.07);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.13);
+  border-radius: 16px; overflow: hidden; cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.18),
+              inset 0 1px 0 rgba(255,255,255,0.12);
+  transition:
+    background   0.26s,
+    border-color 0.26s,
+    transform    0.26s var(--ease-spring),
+    box-shadow   0.26s,
+    border-radius 0.36s ease;
+  will-change: transform;
+}
+
+.yt-card:hover {
+  background: rgba(255,255,255,0.12);
+  border-color: rgba(255,255,255,0.24);
+  transform: translateY(-4px) scale(1.01);
+  border-radius: 18px 14px 18px 14px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.18);
+}
+
+.yt-thumb { width: 100%; aspect-ratio: 16/9; display: block; }
+.yt-info { padding: 10px 12px; }
+.yt-title { font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.85); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.yt-channel { font-size: 9.5px; color: rgba(255,255,255,0.40); margin-top: 5px; letter-spacing: 0.4px; }
+
+.yt-placeholder {
+  grid-column: 1/-1; padding: 40px 20px; text-align: center;
+  color: rgba(255,255,255,0.28); font-size: 13px; line-height: 2;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+
+/* ══════════════════════════════════════════
+   STUDY TRACKER
+══════════════════════════════════════════ */
+.tracker-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 11px; margin-bottom: 18px;
+}
+
+.tracker-stat {
+  background: rgba(255,255,255,0.065);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.13);
+  border-radius: 18px; padding: 16px 12px; text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 2px 8px rgba(0,0,0,0.15);
+  transition: border-radius 0.4s ease;
+}
+
+.tracker-stat:hover { border-radius: 20px 16px 20px 16px; }
+
+.tracker-stat .val { font-family: 'DM Serif Display', serif; font-size: 26px; color: #fff; line-height: 1; }
+.tracker-stat .key { font-size: 9.5px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255,255,255,0.35); margin-top: 6px; }
+
+.subj-list { display: flex; flex-direction: column; gap: 8px; }
+
+.subj-row {
+  display: flex; align-items: center; gap: 11px;
+  background: rgba(255,255,255,0.055);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 14px; padding: 11px 14px; cursor: pointer;
+  transition: background 0.22s, border-color 0.22s, border-radius 0.32s ease;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+}
+
+.subj-row:hover { background: rgba(255,255,255,0.10); border-radius: 16px 12px 16px 12px; }
+.subj-row.active { background: rgba(255,255,255,0.11); border-color: rgba(255,255,255,0.22); }
+
+.subj-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.subj-name { flex: 1; font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.82); }
+.subj-bar-wrap { width: 72px; height: 3px; background: rgba(255,255,255,0.10); border-radius: 99px; overflow: hidden; }
+.subj-bar { height: 100%; border-radius: 99px; transition: width 0.5s var(--ease-out); }
+.subj-time { font-size: 11px; color: rgba(255,255,255,0.40); font-weight: 500; min-width: 44px; text-align: right; }
+
+.add-subj-row { display: flex; gap: 8px; margin-top: 10px; }
+
+/* ══════════════════════════════════════════
+   LOFI IFRAME
+══════════════════════════════════════════ */
+#lofi-iframe-wrap {
+  width: 100%; height: 390px;
+  border-radius: 18px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.15);
+  box-shadow: 0 4px 24px rgba(0,0,0,0.30),
+              inset 0 1px 0 rgba(255,255,255,0.12);
+  background: rgba(0,0,0,0.28); position: relative;
+}
+
+#lofi-iframe { width: 100%; height: 100%; border: none; display: block; border-radius: inherit; }
+
+#lofi-placeholder {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 14px;
+  color: rgba(255,255,255,0.28); font-size: 13px;
+  text-align: center; line-height: 1.9; pointer-events: none;
+}
+
+/* ══════════════════════════════════════════
+   POMODORO SETTINGS
+══════════════════════════════════════════ */
+.setting-row {
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(255,255,255,0.055);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 14px; padding: 13px 17px; margin-bottom: 9px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+  transition: border-radius 0.32s ease;
+}
+
+.setting-row:hover { border-radius: 16px 12px 16px 12px; }
+
+.setting-label { font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.75); }
+.setting-sub { font-size: 9.5px; color: rgba(255,255,255,0.32); letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+
+.num-wrap { display: flex; align-items: center; gap: 9px; }
+
+/* ── Number +/- buttons — liquid glass bubble ── */
+.num-btn {
+  position: relative;
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  /* Liquid gradient — top light, bottom dark */
+  background: linear-gradient(
+    155deg,
+    rgba(255,255,255,0.22) 0%,
+    rgba(255,255,255,0.08) 55%,
+    rgba(255,255,255,0.02) 100%
+  );
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255,255,255,0.28);
+  color: rgba(255,255,255,0.92); font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition:
+    background     0.26s var(--ease-out),
+    transform      0.28s var(--ease-spring),
+    border-radius  0.34s var(--ease-spring),
+    border-color   0.26s,
+    box-shadow     0.26s;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,0.44),
+    inset 0 -1px 0 rgba(0,0,0,0.14),
+    0 4px 12px rgba(0,0,0,0.22),
+    0 1px 4px rgba(0,0,0,0.14);
+  line-height: 1;
+  user-select: none; -webkit-user-select: none;
+  overflow: hidden;
+}
+
+/* Inner specular dome */
+.num-btn::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 10%; right: 10%; height: 48%;
+  background: linear-gradient(180deg,
+    rgba(255,255,255,0.40) 0%,
+    rgba(255,255,255,0.08) 60%,
+    transparent 100%);
+  border-radius: 0 0 50% 50% / 0 0 80% 80%;
+  pointer-events: none;
+}
+
+.num-btn:hover {
+  background: linear-gradient(
+    155deg,
+    rgba(255,255,255,0.32) 0%,
+    rgba(255,255,255,0.14) 55%,
+    rgba(255,255,255,0.04) 100%
+  );
+  border-color: rgba(255,255,255,0.44);
+  transform: scale(1.14);
+  border-radius: 45% 55% 45% 55%;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,0.55),
+    inset 0 -1px 0 rgba(0,0,0,0.12),
+    0 6px 18px rgba(0,0,0,0.28),
+    0 0 14px rgba(255,255,255,0.07);
+}
+
+.num-btn:active {
+  transform: scale(0.92);
+  background: linear-gradient(
+    155deg,
+    rgba(255,255,255,0.28) 0%,
+    rgba(255,255,255,0.12) 100%
+  );
+}
+
+.num-btn.holding {
+  background: linear-gradient(
+    155deg,
+    rgba(255,215,140,0.32) 0%,
+    rgba(255,190,90,0.14) 55%,
+    rgba(255,170,60,0.04) 100%
+  );
+  border-color: rgba(255,210,140,0.48);
+  animation: num-hold-pulse 0.4s ease-in-out infinite alternate;
+}
+
+@keyframes num-hold-pulse {
+  from { box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.44), 0 4px 12px rgba(0,0,0,0.22), 0 0 0   0 rgba(255,200,110,0.30); }
+  to   { box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.44), 0 4px 12px rgba(0,0,0,0.22), 0 0 0 10px rgba(255,200,110,0.00); }
+}
+
+.num-val {
+  font-family: 'DM Serif Display', serif;
+  font-size: 20px; color: #fff;
+  min-width: 34px; text-align: center;
+  transition: transform 0.18s var(--ease-spring), color 0.18s;
+}
+
+.num-val.bump {
+  animation: num-bump 0.22s var(--ease-spring);
+}
+
+@keyframes num-bump {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+/* ══════════════════════════════════════════
+   UTILS
+══════════════════════════════════════════ */
+.divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+  margin: 16px 0;
+}
+
+.tag {
+  display: inline-block;
+  background: rgba(255,255,255,0.07);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 99px; padding: 4px 12px;
+  font-size: 9.5px; font-weight: 700;
+  letter-spacing: 1.2px; text-transform: uppercase;
+  color: rgba(255,255,255,0.42); margin-bottom: 14px;
+}
+
+input[type=range] {
+  flex: 1; appearance: none;
+  height: 4px; background: rgba(255,255,255,0.15); border-radius: 99px;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  appearance: none; width: 15px; height: 15px; border-radius: 50%;
+  background: rgba(255,255,255,0.88);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.30);
+  cursor: pointer; transition: transform 0.18s;
+}
+
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.22); }
+
+/* Toast — liquid pill */
+#toast {
+  position: fixed; top: 28px; left: 50%;
+  transform: translateX(-50%) translateY(-72px);
+  background: rgba(255,255,255,0.09);
+  backdrop-filter: blur(32px) saturate(180%);
+  border: 1px solid rgba(255,255,255,0.20);
+  border-radius: 99px; padding: 11px 24px;
+  font-size: 12.5px; font-weight: 600;
+  color: rgba(255,255,255,0.92);
+  box-shadow: 0 8px 30px rgba(0,0,0,0.30),
+              inset 0 1px 0 rgba(255,255,255,0.20);
+  z-index: 999; pointer-events: none;
+  transition: transform 0.42s var(--ease-spring);
+  will-change: transform; white-space: nowrap;
+}
+
+#toast.show { transform: translateX(-50%) translateY(0); }
+
+/* Shimmer */
+@keyframes shimmer {
+  0%   { background-position: -400% 0; }
+  100% { background-position:  400% 0; }
+}
+
+.shimmer {
+  background: linear-gradient(90deg,
+    rgba(255,255,255,0.04) 0%,
+    rgba(255,255,255,0.09) 50%,
+    rgba(255,255,255,0.04) 100%);
+  background-size: 400% 100%;
+  animation: shimmer 1.8s infinite;
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     BACKGROUND VIDEOS — random picker
+     ────────────────────────────────────
+     Add up to 4 video file paths below.
+     On every page load a random one plays.
+     Leave unused slots as empty strings "".
+     Empty slots are skipped automatically.
+
+     Supported formats: .mp4  .webm  .ogg
+
+     EXAMPLES:
+       VIDEO_1: "lofi-city.mp4"
+       VIDEO_2: "videos/rain-night.webm"
+       VIDEO_3: "lofi-bg2.mp4"
+       VIDEO_4: ""   ← leave blank if unused
+════════════════════════════════════════ -->
+<video id="bg-video"
+       autoplay
+       muted
+       loop
+       playsinline>
+</video>
+<script>
+(function () {
+  /* ── ADD YOUR VIDEO PATHS HERE ─────────
+     Put the filename (or relative path)
+     inside each string. Blank = unused.   */
+  var BG_VIDEOS = [
+    "Vedio.mp4",   /* VIDEO 1 — e.g. "lofi-city.mp4"        */
+    "Vedio2.mp4",   /* VIDEO 2 — e.g. "videos/rain-night.mp4" */
+    "Vedio3.mp4",   /* VIDEO 3 — e.g. "lofi-bg2.mp4"          */
+    "Vedio4.mp4"    /* VIDEO 4 — e.g. "lofi-bg3.mp4"          */
+  ];
+
+  /* Filter out blanks, then pick a random one */
+  var pool = BG_VIDEOS.filter(function(v){ return v && v.trim() !== ""; });
+  if (pool.length > 0) {
+    var pick = pool[Math.floor(Math.random() * pool.length)];
+    var vid  = document.getElementById('bg-video');
+    vid.src  = pick;
+    vid.load();
+    vid.play().catch(function(){});
+  }
+})();
+</script>
+<div id="bg-overlay"></div>
+
+<!-- ══════════════════════════════════════
+     POMODORO SOUND EFFECTS
+     ────────────────────────────────────
+     HOW TO ADD YOUR SOUNDS:
+       1. Place your audio files in the
+          same folder as this HTML file.
+       2. Set the src="" values below:
+
+     POMO START SOUND  — plays when you
+       press Start (beginning of a session).
+       e.g.  src="sounds/start.mp3"
+
+     POMO END SOUND    — plays when the
+       timer reaches zero (session complete).
+       e.g.  src="sounds/end.mp3"
+
+     Supported formats: .mp3  .ogg  .wav
+════════════════════════════════════════ -->
+<audio id="pomo-sound-start"
+       src="Start.mp3"
+       preload="auto">
+</audio>
+
+<audio id="pomo-sound-end"
+       src="End.mp3"
+       preload="auto">
+</audio>
+<div id="app">
+  <div id="home-view">
+    <div class="pomo-wordmark">studynest</div>
+    <div class="pomo-time" id="pomo-display" aria-live="polite">
+      <span class="pomo-digit" id="d-m1">2</span><span class="pomo-digit" id="d-m0">5</span><span class="pomo-colon">:</span><span class="pomo-digit" id="d-s1">0</span><span class="pomo-digit" id="d-s0">0</span>
+    </div>
+    <div class="pomo-phase" id="pomo-phase">Focus Session</div>
+    <div class="pomo-track">
+      <div class="pomo-fill" id="pomo-bar" style="width:100%"></div>
+    </div>
+    <div class="pomo-controls">
+      <button class="pomo-btn" onclick="pomoReset()">Reset</button>
+      <button class="pomo-btn primary" id="pomo-toggle" onclick="pomoToggle()">Start</button>
+      <button class="pomo-btn" onclick="pomoSkip()">Skip</button>
+    </div>
+    <button class="pomo-edit-link" onclick="openPanel('pomo-settings')">edit timers</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     DOCK
+════════════════════════════════════════ -->
+<nav id="menu-bar">
+  <button class="menu-btn" onclick="openPanel('yt-panel')" title="Educational Search">
+    <div class="icon-wrap"><i data-lucide="search" style="width:18px;height:18px;stroke-width:2"></i></div>
+    <span class="label">Search</span>
+  </button>
+  <button class="menu-btn" onclick="openPanel('tracker-panel')" title="Study Tracker">
+    <div class="icon-wrap"><i data-lucide="bar-chart-2" style="width:18px;height:18px;stroke-width:2"></i></div>
+    <span class="label">Tracker</span>
+  </button>
+  <button class="menu-btn" onclick="openPanel('radio-panel')" title="Lofi Radio">
+    <div class="icon-wrap"><i data-lucide="headphones" style="width:18px;height:18px;stroke-width:2"></i></div>
+    <span class="label">Radio</span>
+  </button>
+  <button class="menu-btn" onclick="openPanel('pomo-settings')" title="Timer Settings">
+    <div class="icon-wrap"><i data-lucide="timer" style="width:18px;height:18px;stroke-width:2"></i></div>
+    <span class="label">Timer</span>
+  </button>
+</nav>
+
+<div id="toast"></div>
+
+<!-- ══════════════════════════════════════
+     PANEL — Educational Search
+════════════════════════════════════════ -->
+<div class="panel" id="yt-panel">
+  <div class="panel-backdrop" onclick="closePanel('yt-panel')"></div>
+  <div class="panel-card">
+    <button class="panel-close" onclick="closePanel('yt-panel')">
+      <i data-lucide="x" style="width:14px;height:14px;stroke-width:2.5"></i>
+    </button>
+    <div class="panel-title">
+      <i data-lucide="graduation-cap" style="width:20px;height:20px;stroke-width:1.8"></i>
+      Educational Search
+    </div>
+    <div class="tag">Educational content only</div>
+    <div class="search-row">
+      <input class="glass-input" id="yt-query"
+             placeholder="Search lectures, tutorials, courses..."
+             onkeydown="if(event.key==='Enter') ytSearch()">
+      <button class="glass-btn" onclick="ytSearch()">
+        <i data-lucide="search" style="width:13px;height:13px;display:inline;vertical-align:middle;margin-right:5px;stroke-width:2.5"></i>Search
+      </button>
+    </div>
+    <div id="yt-results">
+      <div class="yt-placeholder">
+        <i data-lucide="book-open" style="width:32px;height:32px;opacity:0.3"></i>
+        Search for study topics, lectures,<br>tutorials and academic content.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PANEL — Study Tracker
+════════════════════════════════════════ -->
+<div class="panel" id="tracker-panel">
+  <div class="panel-backdrop" onclick="closePanel('tracker-panel')"></div>
+  <div class="panel-card">
+    <button class="panel-close" onclick="closePanel('tracker-panel')">
+      <i data-lucide="x" style="width:14px;height:14px;stroke-width:2.5"></i>
+    </button>
+    <div class="panel-title">
+      <i data-lucide="bar-chart-2" style="width:20px;height:20px;stroke-width:1.8"></i>
+      Study Tracker
+    </div>
+    <div class="tracker-grid">
+      <div class="tracker-stat"><div class="val" id="stat-total">0m 0s</div><div class="key">Today</div></div>
+      <div class="tracker-stat"><div class="val" id="stat-sessions">0</div><div class="key">Sessions</div></div>
+      <div class="tracker-stat"><div class="val" id="stat-streak">1</div><div class="key">Streak</div></div>
+    </div>
+    <div class="divider"></div>
+    <div style="font-size:10px;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:2px;font-weight:700;margin-bottom:11px;">By Subject</div>
+    <div class="subj-list" id="subj-list"></div>
+    <div class="add-subj-row">
+      <input class="glass-input" id="new-subj" placeholder="Add subject..."
+             style="font-size:13px;padding:10px 15px;"
+             onkeydown="if(event.key==='Enter') addSubject()">
+      <button class="glass-btn" onclick="addSubject()" style="padding:10px 14px;">
+        <i data-lucide="plus" style="width:15px;height:15px;stroke-width:2.5"></i>
+      </button>
+    </div>
+    <div class="divider"></div>
+    <button class="glass-btn" id="track-btn" onclick="startTracking()"
+            style="width:100%;padding:13px;font-size:12.5px;letter-spacing:1px;display:flex;align-items:center;justify-content:center;gap:7px;">
+      <i data-lucide="play" style="width:13px;height:13px;stroke-width:2.5"></i>
+      <span id="track-label">Start Tracking</span>
+    </button>
+    <div style="font-size:10px;color:rgba(255,255,255,0.20);text-align:center;margin-top:11px;letter-spacing:1px;">Resets when tab closes</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PANEL — Lofi Radio
+════════════════════════════════════════ -->
+<div class="panel" id="radio-panel">
+  <div class="panel-backdrop" onclick="closePanel('radio-panel')"></div>
+  <div class="panel-card" style="width:min(620px,95vw)">
+    <button class="panel-close" onclick="closePanel('radio-panel')">
+      <i data-lucide="x" style="width:14px;height:14px;stroke-width:2.5"></i>
+    </button>
+    <div class="panel-title">
+      <i data-lucide="headphones" style="width:20px;height:20px;stroke-width:1.8"></i>
+      Lofi Radio
+    </div>
+
+    <!-- ══════════════════════════════════
+         LOFI WEBSITE IFRAME
+         ────────────────────────────────
+         HOW TO SET YOUR LOFI SITE:
+         1. Find the src="" below.
+         2. Replace with your lofi URL.
+            e.g. src="https://lofi.cafe"
+                 src="https://rainymood.com"
+         3. Save file and reload.
+    ════════════════════════════════════ -->
+    <div id="lofi-iframe-wrap">
+      <!-- Placeholder shown when src is empty -->
+      <div id="lofi-placeholder">
+        <i data-lucide="music-2" style="width:38px;height:38px;opacity:0.28"></i>
+        <span>
+          Add your lofi website URL<br>
+          in the <code style="font-family:monospace;font-size:10.5px;opacity:0.55">src="https://lofiradio.ru/"</code> of
+          <code style="font-family:monospace;font-size:10.5px;opacity:0.55">#lofi-iframe</code><br>
+          in the HTML source.
+        </span>
+      </div>
+      <iframe
+        id="lofi-iframe"
+        src="https://lofiradio.ru/"
+        allow="autoplay; encrypted-media; fullscreen"
+        allowfullscreen
+        title="Lofi Radio"
+        loading="lazy"
+        style="display:none">
+      </iframe>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PANEL — Timer Settings
+════════════════════════════════════════ -->
+<div class="panel" id="pomo-settings">
+  <div class="panel-backdrop" onclick="closePanel('pomo-settings')"></div>
+  <div class="panel-card" style="width:min(400px,93vw)">
+    <button class="panel-close" onclick="closePanel('pomo-settings')">
+      <i data-lucide="x" style="width:14px;height:14px;stroke-width:2.5"></i>
+    </button>
+    <div class="panel-title">
+      <i data-lucide="timer" style="width:20px;height:20px;stroke-width:1.8"></i>
+      Timer Settings
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">Focus Time</div><div class="setting-sub">Work session · minutes</div></div>
+      <div class="num-wrap">
+        <button class="num-btn" id="btn-focus-dec" onmousedown="startHold('focus',-1)" onmouseup="stopHold()" onmouseleave="stopHold()" ontouchstart="startHold('focus',-1)" ontouchend="stopHold()">−</button>
+        <div class="num-val" id="set-focus">25</div>
+        <button class="num-btn" id="btn-focus-inc" onmousedown="startHold('focus',1)" onmouseup="stopHold()" onmouseleave="stopHold()" ontouchstart="startHold('focus',1)" ontouchend="stopHold()">+</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">Short Break</div><div class="setting-sub">Quick rest · minutes</div></div>
+      <div class="num-wrap">
+        <button class="num-btn" onmousedown="startHold('short',-1)" onmouseup="stopHold()" onmouseleave="stopHold()" ontouchstart="startHold('short',-1)" ontouchend="stopHold()">−</button>
+        <div class="num-val" id="set-short">5</div>
+        <button class="num-btn" onmousedown="startHold('short',1)" onmouseup="stopHold()" onmouseleave="stopHold()" ontouchstart="startHold('short',1)" ontouchend="stopHold()">+</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">Long Break</div><div class="setting-sub">After 4 sessions · minutes</div></div>
+      <div class="num-wrap">
+        <button class="num-btn" onmousedown="startHold('long',-1)" onmouseup="stopHold()" onmouseleave="stopHold()" ontouchstart="startHold('long',-1)" ontouchend="stopHold()">−</button>
+        <div class="num-val" id="set-long">15</div>
+        <button class="num-btn" onmousedown="startHold('long',1)" onmouseup="stopHold()" onmouseleave="stopHold()" ontouchstart="startHold('long',1)" ontouchend="stopHold()">+</button>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <button class="glass-btn" onclick="applyPomoSettings(); closePanel('pomo-settings')"
+            style="width:100%;padding:13px;font-size:12.5px;letter-spacing:1px;display:flex;align-items:center;justify-content:center;gap:7px;">
+      <i data-lucide="check" style="width:13px;height:13px;stroke-width:2.5"></i>
+      Apply Changes
+    </button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ── Init Lucide after DOM ready ── */
+document.addEventListener('DOMContentLoaded', () => {
+  lucide.createIcons();
+  updatePomoDisplay();
+  updateTrackerUI();
+  initLofiIframe();
+  initRipples();
+});
+
+/* ══════════════════════════════════════
+   RIPPLE on menu buttons
+══════════════════════════════════════ */
+function initRipples() {
+  document.querySelectorAll('.menu-btn').forEach(btn => {
+    btn.addEventListener('pointerdown', e => {
+      const r = document.createElement('span');
+      r.className = 'ripple';
+      btn.appendChild(r);
+      setTimeout(() => r.remove(), 520);
+    });
+  });
+}
+
+/* ════════════════════════════════════════
+   PANEL LOGIC
+════════════════════════════════════════ */
+const panelLabelMap = {
+  'yt-panel':      'search',
+  'tracker-panel': 'tracker',
+  'radio-panel':   'radio',
+  'pomo-settings': 'timer'
+};
+
+function openPanel(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('open'));
+  document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('open');
+  const target = panelLabelMap[id];
+  document.querySelectorAll('.menu-btn').forEach(btn => {
+    if (btn.querySelector('.label')?.textContent.toLowerCase() === target) {
+      btn.classList.add('active');
+    }
+  });
+  /* Blur the home screen */
+  document.getElementById('app').classList.add('blurred');
+}
+
+function closePanel(id) {
+  document.getElementById(id).classList.remove('open');
+  document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+  /* Restore home screen */
+  document.getElementById('app').classList.remove('blurred');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.panel.open').forEach(p => p.classList.remove('open'));
+    document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+    /* Restore home screen on Escape */
+    document.getElementById('app').classList.remove('blurred');
+  }
+  if (e.key === ' ' && document.activeElement.tagName !== 'INPUT') {
+    e.preventDefault();
+    pomoToggle();
+  }
+});
+
+/* ════════════════════════════════════════
+   POMODORO SOUNDS
+   ─────────────────────────────────────
+   Works in HTML editors (CodePen, etc.)
+   and when opened as a local file.
+
+   On the very first click/tap anywhere,
+   we silently play-then-pause every audio
+   element. This satisfies the browser's
+   autoplay policy so later calls (including
+   the timer-end sound fired from rAF) play
+   without a live user gesture.
+════════════════════════════════════════ */
+
+let _soundsUnlocked = false;
+
+function _unlockAllSounds() {
+  if (_soundsUnlocked) return;
+  _soundsUnlocked = true;
+  ['pomo-sound-start', 'pomo-sound-end'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el || !(el.getAttribute('src') || '').trim()) return;
+    el.muted = true;
+    const p = el.play();
+    if (p && p.then) {
+      p.then(() => {
+        el.pause();
+        el.currentTime = 0;
+        el.muted = false;
+      }).catch(() => { el.muted = false; });
+    }
+  });
+}
+
+/* Unlock on the very first interaction with the page */
+document.addEventListener('click',      _unlockAllSounds, { passive: true });
+document.addEventListener('touchstart', _unlockAllSounds, { passive: true });
+document.addEventListener('keydown',    _unlockAllSounds, { passive: true });
+
+function playPomoSound(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!(el.getAttribute('src') || '').trim()) return;
+  el.muted = false;
+  el.currentTime = 0;
+  el.play().catch(() => {});
+}
+
+/* ════════════════════════════════════════
+   POMODORO — rAF-based, 60 fps accurate
+════════════════════════════════════════ */
+const pomoConfig = { focus: 25, short: 5, long: 15 };
+const PHASES     = ['focus','short','focus','short','focus','short','focus','long'];
+let phaseIdx     = 0;
+let pomoTotal    = pomoConfig.focus * 60;
+let pomoLeft     = pomoTotal;
+let pomoRunning  = false;
+let pomoRafId    = null;
+let pomoLastTime = 0;
+
+/* Track previous digit characters for flip animation */
+let prevDigits = { m1:'2', m0:'5', s1:'0', s0:'0' };
+
+function currentPhaseKey()  { return PHASES[phaseIdx % PHASES.length]; }
+
+function currentPhaseSeconds() {
+  const k = currentPhaseKey();
+  return (k === 'focus' ? pomoConfig.focus
+        : k === 'short' ? pomoConfig.short
+        : pomoConfig.long) * 60;
+}
+
+function currentPhaseName() {
+  const k = currentPhaseKey();
+  return k === 'focus' ? 'Focus Session'
+       : k === 'short' ? 'Short Break'
+       : 'Long Break';
+}
+
+/* ── Animated digit clock ── */
+function updatePomoDisplay() {
+  const totalSec = pomoLeft;
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+
+  const m1 = String(Math.floor(m / 10));
+  const m0 = String(m % 10);
+  const s1 = String(Math.floor(s / 10));
+  const s0 = String(s % 10);
+
+  setDigit('d-m1', m1);
+  setDigit('d-m0', m0);
+  setDigit('d-s1', s1);
+  setDigit('d-s0', s0);
+
+  document.getElementById('pomo-phase').textContent = currentPhaseName();
+  document.getElementById('pomo-bar').style.width   = `${(pomoLeft / pomoTotal) * 100}%`;
+}
+
+function setDigit(id, newChar) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (el.textContent === newChar) return; /* no change — skip animation */
+  el.textContent = newChar;
+  /* Trigger re-flow so animation restarts */
+  el.classList.remove('flip');
+  void el.offsetWidth; /* reflow */
+  el.classList.add('flip');
+}
+
+function pomoToggle() {
+  pomoRunning = !pomoRunning;
+  document.getElementById('pomo-toggle').textContent = pomoRunning ? 'Pause' : 'Start';
+
+  if (pomoRunning) {
+    pomoLastTime = performance.now();
+    playPomoSound('pomo-sound-start');
+
+    function frame(now) {
+      if (!pomoRunning) return;
+
+      const elapsed = now - pomoLastTime;
+      if (elapsed >= 1000) {
+        const ticks = Math.floor(elapsed / 1000);
+        pomoLastTime += ticks * 1000;
+
+        for (let t = 0; t < ticks && pomoLeft > 0; t++) {
+          pomoLeft--;
+          tracker.totalSeconds++;
+          if (tracker.activeSubject !== null) {
+            tracker.subjects[tracker.activeSubject].seconds++;
+          }
+        }
+
+        updatePomoDisplay();
+        updateTrackerUI();
+
+        if (pomoLeft <= 0) {
+          pomoRunning = false;
+          document.getElementById('pomo-toggle').textContent = 'Start';
+          playPomoSound('pomo-sound-end');
+          if (currentPhaseKey() === 'focus') { tracker.sessions++; updateTrackerUI(); }
+          phaseIdx++;
+          pomoTotal = currentPhaseSeconds();
+          pomoLeft  = pomoTotal;
+          updatePomoDisplay();
+          showToast(currentPhaseKey() === 'focus' ? 'Break over — stay focused!' : 'Nice work! Take a breather.');
+          return;
+        }
+      }
+      pomoRafId = requestAnimationFrame(frame);
+    }
+    pomoRafId = requestAnimationFrame(frame);
+
+  } else {
+    cancelAnimationFrame(pomoRafId);
+  }
+}
+
+function pomoReset() {
+  cancelAnimationFrame(pomoRafId);
+  pomoRunning = false;
+  document.getElementById('pomo-toggle').textContent = 'Start';
+  pomoLeft = pomoTotal = currentPhaseSeconds();
+  updatePomoDisplay();
+}
+
+function pomoSkip() {
+  cancelAnimationFrame(pomoRafId);
+  pomoRunning = false;
+  document.getElementById('pomo-toggle').textContent = 'Start';
+  phaseIdx++;
+  pomoTotal = currentPhaseSeconds();
+  pomoLeft  = pomoTotal;
+  updatePomoDisplay();
+}
+
+/* ════════════════════════════════════════
+   HOLD-TO-REPEAT for +/- buttons
+   — click once: step by 1
+   — hold >300ms: repeat fast, accelerates
+════════════════════════════════════════ */
+let holdTimer   = null;
+let holdInterval = null;
+let holdType    = null;
+let holdDelta   = 0;
+let holdSteps   = 0;
+
+function adjPomo(type, delta) {
+  const elId = { focus:'set-focus', short:'set-short', long:'set-long' }[type];
+  const el   = document.getElementById(elId);
+  let v = parseInt(el.textContent) + delta;
+  v = type === 'focus' ? Math.max(1, Math.min(90, v)) : Math.max(1, Math.min(60, v));
+  el.textContent   = v;
+  pomoConfig[type] = v;
+  /* Bump animation on the value */
+  el.classList.remove('bump');
+  void el.offsetWidth;
+  el.classList.add('bump');
+}
+
+function startHold(type, delta) {
+  /* Immediate single step */
+  adjPomo(type, delta);
+  holdType = type; holdDelta = delta; holdSteps = 0;
+
+  /* Mark the active button */
+  event.currentTarget.classList.add('holding');
+
+  /* After 350ms hold, start repeating */
+  holdTimer = setTimeout(() => {
+    holdInterval = setInterval(() => {
+      holdSteps++;
+      /* Accelerate: every 5 steps cut interval by 20ms down to 60ms */
+      adjPomo(type, delta);
+      if (holdSteps % 5 === 0 && holdSteps < 30) {
+        clearInterval(holdInterval);
+        const newMs = Math.max(60, 200 - holdSteps * 8);
+        holdInterval = setInterval(() => { holdSteps++; adjPomo(type, delta); }, newMs);
+      }
+    }, 200);
+  }, 350);
+}
+
+function stopHold() {
+  clearTimeout(holdTimer);
+  clearInterval(holdInterval);
+  holdTimer = null; holdInterval = null;
+  document.querySelectorAll('.num-btn.holding').forEach(b => b.classList.remove('holding'));
+}
+
+/* Stop hold if mouse leaves window */
+document.addEventListener('mouseup',    stopHold);
+document.addEventListener('touchend',   stopHold);
+document.addEventListener('touchcancel',stopHold);
+
+function applyPomoSettings() {
+  pomoReset();
+  showToast('Timer updated!');
+}
+
+/* ════════════════════════════════════════
+   STUDY TRACKER — rAF-based
+════════════════════════════════════════ */
+const SUBJ_COLORS = [
+  'rgba(255,145,95,0.9)',  'rgba(95,175,255,0.9)',
+  'rgba(140,255,175,0.9)', 'rgba(255,200,75,0.9)',
+  'rgba(195,125,255,0.9)', 'rgba(255,125,175,0.9)'
+];
+
+const tracker = {
+  totalSeconds:  0,
+  sessions:      0,
+  streak:        1,
+  subjects:      [],
+  activeSubject: null,
+  isTracking:    false,
+  rafId:         null,
+  lastTick:      0
+};
+
+/* ── Fixed fmtTime: 60 min = 1 hr ── */
+function fmtTime(s) {
+  const h   = Math.floor(s / 3600);
+  const m   = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${sec}s`;
+  return `${sec}s`;
+}
+
+function updateTrackerUI() {
+  document.getElementById('stat-total').textContent    = fmtTime(tracker.totalSeconds);
+  document.getElementById('stat-sessions').textContent = tracker.sessions;
+  document.getElementById('stat-streak').textContent   = tracker.streak;
+  renderSubjects();
+}
+
+function renderSubjects() {
+  const list = document.getElementById('subj-list');
+  const max  = Math.max(...tracker.subjects.map(s => s.seconds), 1);
+  list.innerHTML = tracker.subjects.map((s, i) => `
+    <div class="subj-row${tracker.activeSubject === i ? ' active' : ''}"
+         onclick="setActiveSubject(${i})">
+      <div class="subj-dot" style="background:${SUBJ_COLORS[i % SUBJ_COLORS.length]};${
+        tracker.activeSubject === i ? 'box-shadow:0 0 8px ' + SUBJ_COLORS[i % SUBJ_COLORS.length] : ''
+      }"></div>
+      <div class="subj-name">${s.name}</div>
+      <div class="subj-bar-wrap">
+        <div class="subj-bar" style="width:${(s.seconds / max) * 100}%;background:${SUBJ_COLORS[i % SUBJ_COLORS.length]}"></div>
+      </div>
+      <div class="subj-time">${fmtTime(s.seconds)}</div>
+    </div>`).join('');
+}
+
+function addSubject() {
+  const inp  = document.getElementById('new-subj');
+  const name = inp.value.trim();
+  if (!name) return;
+  tracker.subjects.push({ name, seconds: 0 });
+  inp.value = '';
+  renderSubjects();
+}
+
+function setActiveSubject(i) {
+  tracker.activeSubject = tracker.activeSubject === i ? null : i;
+  renderSubjects();
+  showToast(tracker.activeSubject !== null
+    ? `Tracking: ${tracker.subjects[i].name}`
+    : 'Subject tracking paused');
+}
+
+function startTracking() {
+  tracker.isTracking = !tracker.isTracking;
+  const btn   = document.getElementById('track-btn');
+  const label = document.getElementById('track-label');
+
+  if (tracker.isTracking) {
+    label.textContent        = 'Pause Tracking';
+    btn.style.background     = 'rgba(255,200,120,0.13)';
+    btn.style.borderColor    = 'rgba(255,200,120,0.30)';
+    btn.querySelector('i').setAttribute('data-lucide','pause');
+    lucide.createIcons();
+    tracker.lastTick = performance.now();
+
+    function trackerFrame(now) {
+      if (!tracker.isTracking) return;
+      if (now - tracker.lastTick >= 1000) {
+        const ticks = Math.floor((now - tracker.lastTick) / 1000);
+        tracker.lastTick += ticks * 1000;
+        tracker.totalSeconds += ticks;
+        if (tracker.activeSubject !== null) {
+          tracker.subjects[tracker.activeSubject].seconds += ticks;
+        }
+        updateTrackerUI();
+      }
+      tracker.rafId = requestAnimationFrame(trackerFrame);
+    }
+    tracker.rafId = requestAnimationFrame(trackerFrame);
+    showToast('Study session started!');
+
+  } else {
+    cancelAnimationFrame(tracker.rafId);
+    label.textContent     = 'Start Tracking';
+    btn.style.background  = '';
+    btn.style.borderColor = '';
+    btn.querySelector('i').setAttribute('data-lucide','play');
+    lucide.createIcons();
+  }
+}
+
+/* ════════════════════════════════════════
+   YT EDUCATIONAL SEARCH
+   Cards open in a new tab via target="_blank"
+════════════════════════════════════════ */
+function ytSearch() {
+  const q = document.getElementById('yt-query').value.trim();
+  if (!q) return;
+
+  const results = document.getElementById('yt-results');
+  results.innerHTML = `
+    <div class="yt-placeholder shimmer" style="grid-column:1/-1;padding:34px;color:rgba(255,255,255,0.35);">
+      Searching educational content...
+    </div>`;
+
+  const titles = [
+    `${q} — Full Course for Beginners`,
+    `Learn ${q} in One Session`,
+    `${q} Explained Simply`,
+    `${q} — Crash Course`,
+    `Deep Dive into ${q}`,
+    `${q} for Students`
+  ];
+  const channels = [
+    'freeCodeCamp', 'Crash Course', 'MIT OpenCourseWare',
+    'Khan Academy', '3Blue1Brown', 'TED-Ed'
+  ];
+  const gradients = [
+    'linear-gradient(135deg,#1a1a2e,#16213e)',
+    'linear-gradient(135deg,#0f3460,#1a1a2e)',
+    'linear-gradient(135deg,#533483,#2b2d42)',
+    'linear-gradient(135deg,#1b262c,#0f3460)',
+    'linear-gradient(135deg,#2b2d42,#8d99ae55)',
+    'linear-gradient(135deg,#16213e,#533483)'
+  ];
+
+  setTimeout(() => {
+    results.innerHTML = titles.map((t, i) => `
+      <a class="yt-card"
+         href="https://www.youtube.com/results?search_query=${encodeURIComponent(t)}"
+         target="_blank"
+         rel="noopener noreferrer">
+        <div class="yt-thumb"
+             style="background:${gradients[i]};display:flex;align-items:center;justify-content:center;">
+          <div style="width:36px;height:36px;background:rgba(255,255,255,0.11);border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.18);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="rgba(255,255,255,0.75)" stroke="none"><polygon points="5,3 19,12 5,21"/></svg>
+          </div>
+        </div>
+        <div class="yt-info">
+          <div class="yt-title">${t}</div>
+          <div class="yt-channel">${channels[i]}</div>
+        </div>
+      </a>`).join('');
+  }, 650);
+}
+
+/* ════════════════════════════════════════
+   LOFI IFRAME
+════════════════════════════════════════ */
+function initLofiIframe() {
+  const iframe      = document.getElementById('lofi-iframe');
+  const placeholder = document.getElementById('lofi-placeholder');
+  const hasSrc      = iframe.src && iframe.src !== '' && iframe.src !== window.location.href;
+  iframe.style.display      = hasSrc ? 'block' : 'none';
+  placeholder.style.display = hasSrc ? 'none'  : 'flex';
+}
+
+/* ════════════════════════════════════════
+   TOAST
+════════════════════════════════════════ */
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2700);
+}
+</script>
+</body>
+</html>
